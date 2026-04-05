@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Level Converter — JSON to Compressed Binary</title>
+<style>
+  body { font-family: monospace; background: #1a1a2e; color: #e0e0e0; padding: 40px; }
+  h1 { color: #7fdbca; }
+  .status { margin: 10px 0; padding: 10px; background: #16213e; border-radius: 6px; }
+  .done { color: #7fdbca; }
+  .error { color: #ff6b6b; }
+  button { background: #7fdbca; color: #1a1a2e; border: none; padding: 12px 24px;
+           font-size: 16px; cursor: pointer; border-radius: 6px; font-family: monospace; }
+  button:hover { background: #a8f0dc; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  .sizes { margin-top: 20px; }
+  table { border-collapse: collapse; margin-top: 10px; }
+  td, th { padding: 6px 16px; text-align: left; border-bottom: 1px solid #333; }
+  th { color: #7fdbca; }
+</style>
+</head>
+<body>
+<h1>Level Converter</h1>
+<p>Converts existing level_N.json files (v2, ~15MB each) to compressed binary format (v3, ~90KB each).</p>
+<p>Place this file in the project root alongside the <code>maps/</code> folder, then open in a browser.</p>
+
+<button id="btn" onclick="convertAll()">Convert All Levels</button>
+
+<div id="log"></div>
+<div id="sizes" class="sizes"></div>
+
+<script src="js/level-codec.js"></script>
+<script>
+const LEVELS = [
+  'level_1', 'level_2', 'level_3', 'level_4', 'level_5', 'level_6'
+];
+
+function log(msg, cls) {
+  const div = document.createElement('div');
+  div.className = 'status ' + (cls || '');
+  div.textContent = msg;
+  document.getElementById('log').appendChild(div);
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatSize(bytes) {
+  if (bytes < 1024) return bytes + ' B';
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+async function convertLevel(name) {
+  log(`Loading ${name}.json ...`);
+  const resp = await fetch(`maps/${name}.json`);
+  if (!resp.ok) throw new Error(`Failed to fetch maps/${name}.json: ${resp.status}`);
+  const text = await resp.text();
+  const originalSize = text.length;
+  const mapData = JSON.parse(text);
+
+  if (!mapData.density || !mapData.gridX) {
+    throw new Error(`${name}.json missing density/gridX — not a valid level file`);
+  }
+
+  log(`Encoding ${name} (${(mapData.density.length).toLocaleString()} voxels) ...`);
+
+  // Build a terrain-like object for packLevel
+  const terrainLike = {
+    size: mapData.terrainSize,
+    voxelSize: mapData.voxelSize,
+    yMin: mapData.yMin,
+    yMax: mapData.yMax,
+    gridX: mapData.gridX,
+    gridY: mapData.gridY,
+    gridZ: mapData.gridZ,
+    density: new Float32Array(mapData.density),
+  };
+
+  const json = await LevelCodec.packLevel(
+    terrainLike,
+    mapData.checkpoints,
+    mapData.goal,
+    mapData.spawnPoint,
+    mapData.dayTime
+  );
+
+  downloadBlob(new Blob([json], { type: 'application/json' }), `${name}.json`);
+
+  const newSize = json.length;
+  log(`${name}: ${formatSize(originalSize)} -> ${formatSize(newSize)} (${(100 - newSize/originalSize*100).toFixed(1)}% reduction)`, 'done');
+
+  return { name, originalSize, newSize };
+}
+
+async function convertAll() {
+  const btn = document.getElementById('btn');
+  btn.disabled = true;
+  document.getElementById('log').innerHTML = '';
+  document.getElementById('sizes').innerHTML = '';
+
+  const results = [];
+  for (const name of LEVELS) {
+    try {
+      const r = await convertLevel(name);
+      results.push(r);
+      // Delay between levels for download reliability
+      await new Promise(r => setTimeout(r, 500));
+    } catch (e) {
+      log(`Error converting ${name}: ${e.message}`, 'error');
+    }
+  }
+
+  // Summary table
+  if (results.length > 0) {
+    let totalOld = 0, totalNew = 0;
+    let html = '<h2>Summary</h2><table><tr><th>Level</th><th>Original</th><th>Compressed</th><th>Reduction</th></tr>';
+    for (const r of results) {
+      totalOld += r.originalSize;
+      totalNew += r.newSize;
+      html += `<tr><td>${r.name}</td><td>${formatSize(r.originalSize)}</td><td>${formatSize(r.newSize)}</td><td>${(100 - r.newSize/r.originalSize*100).toFixed(1)}%</td></tr>`;
+    }
+    html += `<tr><th>TOTAL</th><th>${formatSize(totalOld)}</th><th>${formatSize(totalNew)}</th><th>${(100 - totalNew/totalOld*100).toFixed(1)}%</th></tr>`;
+    html += '</table>';
+    html += '<p>Move the downloaded files into the <code>maps/</code> folder (replacing the old JSON files).</p>';
+    document.getElementById('sizes').innerHTML = html;
+  }
+
+  btn.disabled = false;
+  log('Done! Move downloaded files to maps/ folder.', 'done');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Voxel Engine</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<canvas id="gl"></canvas>
+
+<div class="vignette"></div>
+
+<div id="tutorial-overlay" style="display:none;">
+  <div id="tutorial-prompt">
+    <div id="tutorial-text">Click to begin</div>
+    <div id="tutorial-hint"></div>
+  </div>
+  <div id="tutorial-dots"></div>
+  <button id="tutorial-skip">SKIP</button>
+</div>
+
+<div id="mode-select">
+  <h1>SQUIRREL SUIT</h1>
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-tab="freeplay">FREE PLAY</button>
+    <button class="mode-tab" data-tab="levels">LEVELS</button>
+    <button class="mode-tab" data-tab="screenshots">SCREENSHOTS</button>
+    <button class="mode-tab" data-tab="settings">SETTINGS</button>
+  </div>
+  <div class="tab-panel" id="tab-freeplay">
+    <div class="mode-options">
+      <button class="mode-btn" data-mode="normal">
+        <span class="mode-name">NORMAL</span>
+        <span class="mode-desc">Rolling hills and gentle peaks</span>
+      </button>
+      <button class="mode-btn" data-mode="steep">
+        <span class="mode-name">STEEP</span>
+        <span class="mode-desc">Tall jagged mountains</span>
+      </button>
+      <button class="mode-btn" data-mode="super-steep">
+        <span class="mode-name">SUPER STEEP</span>
+        <span class="mode-desc">Extreme vertical cliffs</span>
+      </button>
+    </div>
+    <div class="seed-controls">
+      <div class="seed-input-row">
+        <input type="text" id="seed-input" placeholder="Enter seed (or leave blank for random)" maxlength="10" autocomplete="off">
+      </div>
+    </div>
+    <button class="mode-btn current-seed-btn" id="play-current-seed">
+      <span class="mode-name">PLAY THIS SEED</span>
+      <span class="mode-desc">Jump into the terrain you see right now — Seed: <span id="menu-seed-value">---</span></span>
+    </button>
+  </div>
+  <div class="tab-panel" id="tab-levels" style="display:none;">
+    <div class="level-list">
+      <button class="level-btn" data-level="level_1">
+        <span class="level-name">LEVEL 1</span>
+        <span class="level-sub">Level 1</span>
+      </button>
+      <button class="level-btn" data-level="level_2">
+        <span class="level-name">LEVEL 2</span>
+        <span class="level-sub">Level 2</span>
+      </button>
+      <button class="level-btn" data-level="level_3">
+        <span class="level-name">LEVEL 3</span>
+        <span class="level-sub">Level 3</span>
+      </button>
+      <button class="level-btn" data-level="level_4">
+        <span class="level-name">LEVEL 4</span>
+        <span class="level-sub">Level 4</span>
+      </button>
+      <button class="level-btn" data-level="level_5">
+        <span class="level-name">LEVEL 5</span>
+        <span class="level-sub">Level 5</span>
+      </button>
+      <button class="level-btn" data-level="level_6">
+        <span class="level-name">LEVEL 6</span>
+        <span class="level-sub">Level 6</span>
+      </button>
+      <button class="level-btn" data-level="level_7">
+        <span class="level-name">LEVEL 7</span>
+        <span class="level-sub">Level 7</span>
+      </button>
+    </div>
+  </div>
+  <div class="tab-panel" id="tab-screenshots" style="display:none;">
+    <div class="screenshots-gallery">
+      <div class="screenshots-empty">No screenshots yet. Press <kbd>F2</kbd> during gameplay to capture.</div>
+    </div>
+  </div>
+  <div class="tab-panel" id="tab-settings" style="display:none;">
+    <div class="menu-settings">
+      <div class="setting-row">
+        <label for="menu-clouds">Clouds</label>
+        <input type="checkbox" id="menu-clouds" checked>
+      </div>
+      <div class="setting-row">
+        <label for="menu-tree-dist">Tree Render Distance</label>
+        <div class="setting-range-row">
+          <input type="range" id="menu-tree-dist" min="30" max="250" value="80" step="5">
+          <span id="menu-tree-dist-val">80</span>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="menu-time">Time of Day</label>
+        <select id="menu-time">
+          <option value="27">Morning</option>
+          <option value="50" selected>Midday</option>
+          <option value="72">Afternoon</option>
+          <option value="74">Sunset</option>
+        </select>
+      </div>
+    </div>
+  </div>
+  <button class="tutorial-replay-btn" id="replay-tutorial">
+    <span class="mode-desc">REPLAY TUTORIAL</span>
+  </button>
+</div>
+
+<div id="hud" style="display:none;">
+  <button id="screenshot-btn" title="Screenshot (F2)">&#128247; F2</button>
+  <div id="screenshot-flash"></div>
+  <div id="crosshair"></div>
+  <div id="speed-display">0 <span class="speed-unit">MPH</span></div>
+  <div id="seed-display" style="display:none;">SEED: <span id="seed-value">---</span><button id="copy-seed" title="Copy seed">COPY</button></div>
+  <div id="settings-panel">
+    <h2>SETTINGS</h2>
+    <div class="setting-row">
+      <label for="set-clouds">Clouds</label>
+      <input type="checkbox" id="set-clouds" checked>
+    </div>
+    <div class="setting-row">
+      <label for="set-tree-dist">Tree Render Distance</label>
+      <div class="setting-range-row">
+        <input type="range" id="set-tree-dist" min="30" max="250" value="80" step="5">
+        <span id="set-tree-dist-val">80</span>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label for="set-time">Time of Day</label>
+      <select id="set-time">
+        <option value="27">Morning</option>
+        <option value="50" selected>Midday</option>
+        <option value="72">Afternoon</option>
+        <option value="74">Sunset</option>
+      </select>
+    </div>
+    <div class="setting-hint">Press E to close</div>
+  </div>
+</div>
+
+<!-- ==================== SHADOW VERTEX SHADER ==================== -->
+<script id="vs-shadow" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+layout(location = 3) in vec4 aInstanceRow0;
+layout(location = 4) in vec4 aInstanceRow1;
+layout(location = 5) in vec4 aInstanceRow2;
+layout(location = 6) in vec4 aInstanceRow3;
+
+uniform mat4 uLightVP;
+uniform int uInstanced;
+
+void main() {
+  mat4 model;
+  if (uInstanced == 1) {
+    model = mat4(aInstanceRow0, aInstanceRow1, aInstanceRow2, aInstanceRow3);
+  } else {
+    model = mat4(1.0);
+  }
+  gl_Position = uLightVP * model * vec4(aPos, 1.0);
+}
+</script>
+
+<!-- ==================== SHADOW FRAGMENT SHADER ==================== -->
+<script id="fs-shadow" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+out vec4 fragColor;
+void main() {
+  fragColor = vec4(1.0);
+}
+</script>
+
+<!-- ==================== VERTEX SHADER ==================== -->
+<script id="vs-main" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+layout(location = 1) in vec3 aNormal;
+layout(location = 2) in vec3 aColor;
+
+// Instancing attributes
+layout(location = 3) in vec4 aInstanceRow0;
+layout(location = 4) in vec4 aInstanceRow1;
+layout(location = 5) in vec4 aInstanceRow2;
+layout(location = 6) in vec4 aInstanceRow3;
+layout(location = 7) in vec3 aInstanceColor;
+
+uniform mat4 uView;
+uniform mat4 uProj;
+uniform mat4 uLightVP;
+uniform int uInstanced;
+
+out vec3 vWorldPos;
+out vec3 vNormal;
+out vec3 vColor;
+out vec4 vShadowCoord;
+
+void main() {
+  mat4 model;
+  vec3 color;
+
+  if (uInstanced == 1) {
+    model = mat4(aInstanceRow0, aInstanceRow1, aInstanceRow2, aInstanceRow3);
+    color = aInstanceColor;
+  } else {
+    model = mat4(1.0);
+    color = aColor;
+  }
+
+  vec4 worldPos = model * vec4(aPos, 1.0);
+  vWorldPos = worldPos.xyz;
+  vNormal = normalize(mat3(model) * aNormal);
+  vColor = color;
+  vShadowCoord = uLightVP * worldPos;
+
+  gl_Position = uProj * uView * worldPos;
+}
+</script>
+
+<!-- ==================== FRAGMENT SHADER ==================== -->
+<script id="fs-main" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec3 vNormal;
+in vec3 vColor;
+in vec4 vShadowCoord;
+
+uniform vec3 uSunDir;
+uniform vec3 uSunColor;
+uniform vec3 uAmbient;
+uniform vec3 uCamPos;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform sampler2D uShadowMap;
+uniform int uShadowEnabled;
+
+out vec4 fragColor;
+
+float calcShadow() {
+  if (uShadowEnabled == 0) return 1.0;
+  vec3 ndc = vShadowCoord.xyz / vShadowCoord.w;
+  vec3 uv = ndc * 0.5 + 0.5;
+
+  // Outside shadow map — fully lit
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+  if (uv.z < 0.0 || uv.z > 1.0) return 1.0;
+
+  // Slope-based bias
+  vec3 N = normalize(vNormal);
+  vec3 L = normalize(uSunDir);
+  float cosTheta = max(dot(N, L), 0.0);
+  float bias = mix(0.005, 0.001, cosTheta);
+
+  // 3x3 PCF for soft shadows
+  vec2 texelSize = 1.0 / vec2(textureSize(uShadowMap, 0));
+  float shadow = 0.0;
+  for (int x = -1; x <= 1; x++) {
+    for (int y = -1; y <= 1; y++) {
+      float storedDepth = texture(uShadowMap, uv.xy + vec2(x, y) * texelSize).r;
+      shadow += (uv.z - bias) > storedDepth ? 0.0 : 1.0;
+    }
+  }
+  return shadow / 9.0;
+}
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 L = normalize(uSunDir);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 H = normalize(L + V);
+
+  // Shadow
+  float shadow = calcShadow();
+
+  // Wrap diffuse — softer shadow falloff, more natural
+  float NdotL = dot(N, L);
+  float diff = max(0.0, NdotL) * 0.85 + max(0.0, NdotL * 0.5 + 0.5) * 0.15;
+  diff *= shadow;
+
+  // Subtle specular for wet/rocky surfaces only
+  float spec = pow(max(dot(N, H), 0.0), 48.0) * 0.12 * shadow;
+
+  // Hemisphere ambient — sky above, warm bounce below
+  float hemi = dot(N, vec3(0.0, 1.0, 0.0)) * 0.5 + 0.5;
+  vec3 skyAmb = vec3(0.22, 0.27, 0.38);
+  vec3 groundAmb = vec3(0.18, 0.15, 0.10);
+  vec3 ambient = mix(groundAmb, skyAmb, hemi) * 0.9;
+
+  // Slight ambient darkening in shadow (ambient occlusion from casters)
+  ambient *= mix(0.75, 1.0, shadow);
+
+  // Combine
+  vec3 lit = vColor * (ambient + uSunColor * diff * 0.8) + uSunColor * spec;
+
+  // Very gentle AO hint in crevices (steep normals facing away from up)
+  float ao = smoothstep(-0.2, 0.5, N.y) * 0.25 + 0.75;
+  lit *= ao;
+
+  // Distance fog
+  float dist = length(vWorldPos - uCamPos);
+  float fog = smoothstep(uFogNear, uFogFar, dist);
+  lit = mix(lit, uFogColor, fog);
+
+  // Filmic tone mapping (ACES approximation)
+  lit = (lit * (2.51 * lit + 0.03)) / (lit * (2.43 * lit + 0.59) + 0.14);
+
+  // Gamma
+  lit = pow(max(lit, 0.0), vec3(1.0 / 2.2));
+
+  fragColor = vec4(lit, 1.0);
+}
+</script>
+
+<!-- ==================== WATER VERTEX SHADER ==================== -->
+<script id="vs-water" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+
+layout(location = 0) in vec3 aPos;
+
+uniform mat4 uView;
+uniform mat4 uProj;
+uniform float uTime;
+
+out vec3 vWorldPos;
+out vec3 vNormal;
+out float vWaveHeight;
+
+void main() {
+  vec3 pos = aPos;
+  // Multi-layered waves for more realistic ocean
+  float wave1 = sin(pos.x * 0.15 + uTime * 1.2) * cos(pos.z * 0.1 + uTime * 0.8) * 0.3;
+  float wave2 = sin(pos.x * 0.08 - uTime * 0.5) * sin(pos.z * 0.12 + uTime * 0.6) * 0.2;
+  float wave3 = sin(pos.x * 0.25 + pos.z * 0.18 + uTime * 1.8) * 0.08;
+  float wave4 = cos(pos.x * 0.4 - pos.z * 0.3 + uTime * 2.5) * 0.04;
+  float totalWave = wave1 + wave2 + wave3 + wave4;
+  pos.y += totalWave;
+  vWaveHeight = totalWave;
+
+  // Compute normal from wave derivatives (all 4 layers)
+  float dx1 = cos(aPos.x * 0.15 + uTime * 1.2) * 0.15 * cos(aPos.z * 0.1 + uTime * 0.8) * 0.3;
+  float dz1 = sin(aPos.x * 0.15 + uTime * 1.2) * (-sin(aPos.z * 0.1 + uTime * 0.8)) * 0.1 * 0.3;
+  float dx2 = cos(aPos.x * 0.08 - uTime * 0.5) * 0.08 * sin(aPos.z * 0.12 + uTime * 0.6) * 0.2;
+  float dz2 = sin(aPos.x * 0.08 - uTime * 0.5) * cos(aPos.z * 0.12 + uTime * 0.6) * 0.12 * 0.2;
+  float dx3 = cos(aPos.x * 0.25 + aPos.z * 0.18 + uTime * 1.8) * 0.25 * 0.08;
+  float dz3 = cos(aPos.x * 0.25 + aPos.z * 0.18 + uTime * 1.8) * 0.18 * 0.08;
+  float dx4 = -sin(aPos.x * 0.4 - aPos.z * 0.3 + uTime * 2.5) * 0.4 * 0.04;
+  float dz4 = sin(aPos.x * 0.4 - aPos.z * 0.3 + uTime * 2.5) * 0.3 * 0.04;
+  vNormal = normalize(vec3(-(dx1 + dx2 + dx3 + dx4), 1.0, -(dz1 + dz2 + dz3 + dz4)));
+
+  vWorldPos = pos;
+  gl_Position = uProj * uView * vec4(pos, 1.0);
+}
+</script>
+
+<!-- ==================== WATER FRAGMENT SHADER ==================== -->
+<script id="fs-water" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+
+in vec3 vWorldPos;
+in vec3 vNormal;
+in float vWaveHeight;
+
+uniform vec3 uSunDir;
+uniform vec3 uCamPos;
+uniform vec3 uFogColor;
+uniform float uFogNear;
+uniform float uFogFar;
+uniform float uTime;
+out vec4 fragColor;
+
+void main() {
+  vec3 N = normalize(vNormal);
+  vec3 L = normalize(uSunDir);
+  vec3 V = normalize(uCamPos - vWorldPos);
+  vec3 H = normalize(L + V);
+  vec3 R = reflect(-V, N);
+
+  // Water colors
+  vec3 deepColor = vec3(0.02, 0.08, 0.18);
+  vec3 midColor = vec3(0.04, 0.16, 0.28);
+  vec3 shallowColor = vec3(0.06, 0.30, 0.40);
+  vec3 waterColor = mix(midColor, deepColor, 0.4);
+
+  // Fresnel — more reflective at glancing angles
+  float NdotV = max(dot(N, V), 0.0);
+  float fresnel = pow(1.0 - NdotV, 4.0) * 0.7 + 0.08;
+
+  // Subsurface scattering — light passing through thin water toward viewer
+  vec3 sssDir = normalize(L + N * 0.6);
+  float sss = pow(max(dot(V, -sssDir), 0.0), 4.0) * 0.2;
+  vec3 sssColor = vec3(0.08, 0.35, 0.30) * sss;
+
+  // Diffuse
+  float diff = max(dot(N, L), 0.0) * 0.45;
+
+  // Specular — sharp sun reflection + broad shimmer
+  float spec1 = pow(max(dot(N, H), 0.0), 256.0) * 2.5;
+  float spec2 = pow(max(dot(N, H), 0.0), 32.0) * 0.3;
+
+  // Caustic-like animated patterns (underwater light refraction)
+  float c1 = abs(sin(vWorldPos.x * 1.5 + uTime * 0.8) * sin(vWorldPos.z * 1.3 - uTime * 0.6));
+  float c2 = abs(sin(vWorldPos.x * 0.7 - uTime * 0.4) * sin(vWorldPos.z * 0.9 + uTime * 0.3));
+  float caustics = pow((c1 * 0.5 + c2 * 0.5), 3.0) * 0.1;
+
+  // Sky reflection using actual reflection vector
+  float rUp = max(R.y, 0.0);
+  vec3 skyReflect = mix(vec3(0.55, 0.65, 0.78), vec3(0.10, 0.20, 0.50), rUp);
+  // Sun reflection in sky
+  float sunRefl = pow(max(dot(R, L), 0.0), 128.0) * 0.6;
+  skyReflect += vec3(1.0, 0.9, 0.7) * sunRefl;
+
+  // Foam on wave crests
+  float foamNoise = sin(vWorldPos.x * 3.0 + uTime) * sin(vWorldPos.z * 2.8 - uTime * 0.7) * 0.5 + 0.5;
+  float foam = smoothstep(0.25, 0.42, vWaveHeight) * foamNoise * 0.35;
+
+  // Combine
+  vec3 lit = waterColor * (vec3(0.25, 0.28, 0.35) + vec3(1.1, 1.0, 0.85) * diff);
+  lit += sssColor;
+  lit += vec3(0.08, 0.14, 0.10) * caustics;
+  lit = mix(lit, skyReflect, fresnel);
+  lit += vec3(1.0, 0.95, 0.8) * (spec1 + spec2);
+  lit += vec3(0.85, 0.90, 0.95) * foam;
+
+  // Distance fog
+  float dist = length(vWorldPos - uCamPos);
+  float fog = smoothstep(uFogNear, uFogFar, dist);
+  lit = mix(lit, uFogColor, fog);
+
+  // ACES filmic tone mapping (matching terrain shader)
+  lit = (lit * (2.51 * lit + 0.03)) / (lit * (2.43 * lit + 0.59) + 0.14);
+  lit = pow(max(lit, 0.0), vec3(1.0 / 2.2));
+
+  float alpha = mix(0.72, 0.95, fresnel);
+  fragColor = vec4(lit, alpha);
+}
+</script>
+
+<!-- ==================== SKY VERTEX SHADER ==================== -->
+<script id="vs-sky" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+
+layout(location = 0) in vec2 aPos;
+out vec2 vUV;
+
+void main() {
+  vUV = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.9999, 1.0);
+}
+</script>
+
+<!-- ==================== SKY FRAGMENT SHADER ==================== -->
+<script id="fs-sky" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+
+in vec2 vUV;
+uniform vec3 uSkyTop;
+uniform vec3 uSkyHorizon;
+uniform vec3 uSunDir;
+uniform mat4 uInvViewProj;
+uniform vec3 uCamPos;
+uniform float uTime;
+uniform float uCloudsOn;
+
+out vec4 fragColor;
+
+// ---- 3D value noise ----
+float hash3(vec3 p) {
+  p = fract(p * vec3(443.897, 441.423, 437.195));
+  p += dot(p, p.yzx + 19.19);
+  return fract((p.x + p.y) * p.z);
+}
+
+float noise3D(vec3 p) {
+  vec3 i = floor(p);
+  vec3 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash3(i), hash3(i + vec3(1,0,0)), f.x),
+        mix(hash3(i + vec3(0,1,0)), hash3(i + vec3(1,1,0)), f.x), f.y),
+    mix(mix(hash3(i + vec3(0,0,1)), hash3(i + vec3(1,0,1)), f.x),
+        mix(hash3(i + vec3(0,1,1)), hash3(i + vec3(1,1,1)), f.x), f.y),
+    f.z);
+}
+
+// Remap utility (Guerrilla Games / Schneider)
+float remap(float v, float lo, float hi, float nlo, float nhi) {
+  return nlo + (clamp((v - lo) / (hi - lo), 0.0, 1.0)) * (nhi - nlo);
+}
+
+// ---- Cloud constants ----
+const float CLOUD_LOW  = 200.0;
+const float CLOUD_HIGH = 320.0;
+const float CLOUD_THICK = CLOUD_HIGH - CLOUD_LOW;
+const float ABSORPTION = 0.06;  // very low — clouds scatter, barely absorb
+
+// ---- Cloud density ----
+float cloudDensity(vec3 pos) {
+  float hf = (pos.y - CLOUD_LOW) / CLOUD_THICK;
+  if (hf < 0.0 || hf > 1.0) return 0.0;
+
+  // Rounded height envelope — cumulus shape (fat in middle, tapers at edges)
+  float heightGrad = smoothstep(0.0, 0.2, hf) * smoothstep(1.0, 0.55, hf);
+
+  // Wind drift
+  vec3 wind = vec3(uTime * 0.02, 0.0, uTime * 0.008);
+  vec3 sp = pos * 0.0012 + wind;
+
+  // Shape: 4 octaves of 3D noise
+  float n1 = noise3D(sp);
+  float n2 = noise3D(sp * 2.1 + vec3(17.3, 31.7, 11.9));
+  float n3 = noise3D(sp * 4.3 + vec3(47.1, 13.5, 63.2));
+  float n4 = noise3D(sp * 8.7 + vec3(91.3, 57.1, 23.8));
+  float fbm = n1 * 0.5 + n2 * 0.25 + n3 * 0.125 + n4 * 0.0625;
+
+  // Shape from FBM
+  float shape = fbm;
+
+  // Apply coverage — higher = more clouds
+  float coverage = 0.7;
+  float base = smoothstep(1.0 - coverage, 1.0 - coverage + 0.3, shape);
+  base *= heightGrad;
+
+  if (base < 0.01) return 0.0;
+
+  // Detail erosion on edges only (expensive, skip deep inside)
+  float detail = noise3D(sp * 12.0 + wind * 2.0);
+  float detailFBM = detail * 0.625 + noise3D(sp * 24.0 + wind * 3.0) * 0.25
+                  + noise3D(sp * 48.0 + wind * 4.0) * 0.125;
+  // Erode more at top, less at bottom (wispy tops, flat bottoms)
+  float erosion = mix(detailFBM, 1.0 - detailFBM, clamp(hf * 3.0, 0.0, 1.0));
+  float density = remap(base, erosion * 0.15, 1.0, 0.0, 1.0);
+
+  return max(density, 0.0);
+}
+
+// Henyey-Greenstein phase function
+float hg(float cosTheta, float g) {
+  float g2 = g * g;
+  return (1.0 - g2) / (4.0 * 3.14159 * pow(1.0 + g2 - 2.0 * g * cosTheta, 1.5));
+}
+
+// Ray-slab intersection
+vec2 raySlab(vec3 ro, vec3 rd, float yLow, float yHigh) {
+  float tLow = (yLow - ro.y) / rd.y;
+  float tHigh = (yHigh - ro.y) / rd.y;
+  return vec2(min(tLow, tHigh), max(tLow, tHigh));
+}
+
+void main() {
+  vec4 clip = vec4(vUV * 2.0 - 1.0, 1.0, 1.0);
+  vec4 world = uInvViewProj * clip;
+  vec3 dir = normalize(world.xyz / world.w - uCamPos);
+  vec3 sunDir = normalize(uSunDir);
+
+  float t = max(dir.y, 0.0);
+  vec3 sky = mix(uSkyHorizon, uSkyTop, pow(t, 0.5));
+
+  // Sun disc
+  float sunDot = max(dot(dir, sunDir), 0.0);
+  sky += vec3(1.0, 0.9, 0.7) * pow(sunDot, 256.0) * 2.0;
+
+  // ---- Volumetric clouds ----
+  if (uCloudsOn > 0.5 && dir.y > 0.005) {
+    vec2 slabT = raySlab(uCamPos, dir, CLOUD_LOW, CLOUD_HIGH);
+    float tEnter = max(slabT.x, 0.0);
+    float tExit = slabT.y;
+
+    if (tExit > tEnter) {
+      float maxDist = min(tExit - tEnter, 1000.0);
+      float stepSize = maxDist / 32.0;
+
+      // Dither to reduce banding
+      float dither = fract(sin(dot(vUV, vec2(12.9898, 78.233))) * 43758.5453);
+      float tCur = tEnter + dither * stepSize;
+
+      float transmittance = 1.0;
+      vec3 lightEnergy = vec3(0.0);
+
+      // Dual-lobe phase: strong forward scatter (silver lining) + mild back scatter
+      float cosAngle = dot(dir, sunDir);
+      float phase = hg(cosAngle, 0.7) * 0.7 + hg(cosAngle, -0.2) * 0.3;
+
+      vec3 sunColor = vec3(1.0, 0.97, 0.92) * 3.5;
+      vec3 ambColor = vec3(0.7, 0.75, 0.85);
+
+      for (int i = 0; i < 32; i++) {
+        if (tCur > tExit) break;
+        vec3 pos = uCamPos + dir * tCur;
+        float density = cloudDensity(pos);
+
+        if (density > 0.001) {
+          // ---- Inigo Quilez style fast lighting ----
+          // Compare density here vs density offset toward sun
+          // Gives natural bright tops / dark bottoms without expensive light march
+          float dSun = cloudDensity(pos + sunDir * 15.0);
+          float dSun2 = cloudDensity(pos + sunDir * 30.0);
+          float opticalDepth = (dSun + dSun2) * 15.0;
+
+          // Beer's law — very low absorption so clouds stay white
+          float lightAtten = exp(-opticalDepth * ABSORPTION);
+
+          // Powder effect — brightens thin edges facing the light
+          float powderTerm = 1.0 - exp(-density * stepSize * 2.0);
+
+          // Combine: sun (phase-dependent) + ambient (omnidirectional)
+          vec3 luminance = sunColor * lightAtten * phase * mix(1.0, powderTerm, 0.4)
+                         + ambColor;
+
+          // Accumulate with front-to-back compositing
+          float stepAtten = density * stepSize * ABSORPTION;
+          lightEnergy += luminance * transmittance * (1.0 - exp(-stepAtten));
+          transmittance *= exp(-stepAtten);
+
+          if (transmittance < 0.01) break;
+        }
+
+        tCur += stepSize;
+      }
+
+      // Composite
+      sky = sky * transmittance + lightEnergy;
+
+      // Horizon fade
+      float horizonFade = smoothstep(0.005, 0.1, dir.y);
+      vec3 horizonSky = mix(uSkyHorizon, uSkyTop, pow(max(dir.y, 0.0), 0.5));
+      sky = mix(horizonSky, sky, horizonFade);
+    }
+  }
+
+  // Below horizon
+  if (dir.y < 0.0) {
+    sky = mix(uSkyHorizon, sky, smoothstep(-0.1, 0.0, dir.y));
+  }
+
+  sky = pow(sky, vec3(1.0 / 2.2));
+  fragColor = vec4(sky, 1.0);
+}
+</script>
+
+<!-- ==================== JAVASCRIPT ==================== -->
+<script src="js/math.js?v=4"></script>
+<script src="js/noise.js?v=4"></script>
+<script src="js/renderer.js?v=4"></script>
+<script src="js/camera.js?v=4"></script>
+<script src="js/meshbuilder.js?v=4"></script>
+<script src="js/volume.js?v=4"></script>
+<script src="js/level-codec.js?v=4"></script>
+<script src="js/entity.js?v=4"></script>
+<script src="js/scene.js?v=4"></script>
+<script src="js/input.js?v=4"></script>
+<script src="js/levels.js?v=4"></script>
+<script src="js/hud.js?v=4"></script>
+<script src="js/devmode.js?v=4"></script>
+<script src="js/collision.js?v=4"></script>
+<script src="js/tutorial.js?v=4"></script>
+<script src="js/main.js?v=4"></script>
+
+</body>
+</html>
